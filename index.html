@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en-AU"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17251e"><meta name="description" content="URBANCARE Bills — private mobile expense register">
+<title>URBANCARE | Bills</title>
+<style>
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#173124;background:#f1f5f0;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0;min-width:280px}button,input,select,textarea{font:inherit}
+button{cursor:pointer}button:disabled{cursor:wait;opacity:.65}
+a{color:#275a3e}.hide{display:none!important}
+header{background:#17251e;color:#fff;padding:calc(17px + env(safe-area-inset-top)) 18px 18px}
+header .inner{max-width:920px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{font-weight:850;font-size:23px;letter-spacing:-.075em;color:#fff}
+.brand small{display:block;font-size:11px;letter-spacing:.12em;color:#bdd0c0;margin-top:4px;font-weight:500}
+.header-actions{display:flex;align-items:center;gap:9px}.signed{font-size:11px;color:#cbd9ce;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{max-width:920px;margin:0 auto;padding:18px 14px 100px}
+.card{background:#fff;border:1px solid #dce6dc;border-radius:15px;padding:19px;margin-bottom:15px;box-shadow:0 2px 10px #182f1b09}
+h1{font-size:24px;letter-spacing:-.045em;margin:0 0 5px}h2{font-size:18px;letter-spacing:-.035em;margin:0 0 12px}
+p{line-height:1.5}.muted,.hint{font-size:12px;color:#637269}.hint{margin:10px 0}.error{color:#a82222!important}
+.btn{border:1px solid #264931;background:#264931;color:white;border-radius:11px;padding:13px 15px;font-weight:750;min-height:46px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+.btn.alt{background:white;color:#254431;border-color:#b9cdbb}
+.btn.ghost{background:transparent;color:inherit;border-color:#6e8573;font-size:12px;min-height:37px;padding:8px 11px}
+.btn.danger{border-color:#ba6060;color:#9b2929;background:#fff}
+.btn.full{width:100%}
+form{margin:0}.field{display:flex;flex-direction:column;gap:6px;margin-bottom:15px}
+label{font-size:13px;font-weight:700}
+input,select,textarea{width:100%;border:1px solid #cbdacb;background:white;border-radius:10px;padding:12px 13px;font-size:16px;min-height:48px;color:#173124}
+textarea{min-height:80px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset:1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row{display:flex;gap:9px;align-items:center;justify-content:space-between}.row.wrap{flex-wrap:wrap}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin:14px 0}
+.kpi{background:#e8f0e8;border-radius:12px;padding:14px;min-width:0}
+.kpi span{display:block;font-size:11px;color:#5b705d}.kpi strong{display:block;font-size:21px;letter-spacing:-.05em;margin-top:4px}
+.expense{border:1px solid #d9e4d9;border-radius:12px;padding:14px;margin:10px 0;background:#fff}
+.expense .name{font-weight:780;font-size:15px;overflow-wrap:anywhere}
+.expense .amount{font-weight:850;color:#245e35;font-size:18px;white-space:nowrap}
+.expense .meta{font-size:12px;color:#687568;margin:7px 0}
+.expense .description{font-size:13px;margin:6px 0;overflow-wrap:anywhere}
+.actions{display:flex;gap:9px;margin-top:11px}.actions button{min-height:42px;flex:1}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px}
+.bottom{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #d5e1d5;padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:12px;z-index:5;box-shadow:0 -4px 20px #102b130d}
+.bottom .btn{flex:1;max-width:460px}
+.bottom .inner{display:flex;gap:12px;width:100%;max-width:920px;margin:auto}
+#authPanel{max-width:460px;margin:12vh auto 0}
+#authPanel input{margin:7px 0 13px}#authPanel h1{margin-bottom:18px}
+#toast{min-height:20px}
+@media(max-width:540px){main{padding:14px 11px 108px}.card{padding:15px}.two{grid-template-columns:1fr}.controls{grid-template-columns:1fr}.signed{display:none}header{padding-left:14px;padding-right:14px}.btn{min-height:48px}}
+</style></head>
+<body>
+<header><div class="inner"><div class="brand">URBANCARE <small>BILLS &amp; EXPENSES</small></div><div class="header-actions"><span class="signed" id="signedEmail"></span><button class="btn ghost hide" type="button" id="signOut">Sign out</button></div></div></header>
+<main>
+<section class="card" id="authPanel">
+<h1>Sign in to Bills</h1><p class="muted">Use your existing URBANCARE BPL login. Expenses sync to the same secure database.</p>
+<form id="loginForm"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required placeholder="Your BPL login email">
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+<button class="btn full" id="loginButton">Sign in</button></form><p id="loginStatus" class="hint" role="status">Connecting…</p>
+</section>
+<div id="privateApp" class="hide">
+<section id="listView">
+ <div class="card">
+ <div class="row wrap"><div><h1>My expenses</h1><p class="muted" style="margin:0">Saved in URBANCARE BPL</p></div><button type="button" class="btn alt" id="refresh">Refresh</button></div>
+ <div class="kpis"><div class="kpi"><span>Total recorded</span><strong id="total">$0.00</strong></div><div class="kpi"><span>Records</span><strong id="count">0</strong></div></div>
+ <div class="controls"><input id="search" placeholder="Search expenses" aria-label="Search expenses"><select id="filter" aria-label="Expense category filter"></select></div>
+ <p id="listStatus" class="hint" role="status"></p><div id="expenseList"></div>
+ </div>
+</section>
+<section id="formView" class="hide"><div class="card">
+ <h1 id="formTitle">Add expense</h1><p class="muted">Enter the essential details first. The other fields are optional.</p>
+ <form id="expenseForm">
+ <div class="two">
+ <div class="field"><label for="expenseDate">Date *</label><input id="expenseDate" type="date" required></div>
+ <div class="field"><label for="expenseAmount">Amount paid (AUD) *</label><input id="expenseAmount" inputmode="decimal" type="number" min="0" max="9999999999" step=".01" required placeholder="0.00"></div>
+ </div>
+ <div class="field"><label for="expenseSupplier">Supplier *</label><input id="expenseSupplier" maxlength="180" required autocomplete="off" list="suppliers" placeholder="e.g. Window Cleaning World"><datalist id="suppliers"></datalist></div>
+ <div class="field"><label for="expenseCategory">Category *</label><select id="expenseCategory" required></select></div>
+ <div class="field"><label for="expenseDescription">Description (optional)</label><input id="expenseDescription" maxlength="700" placeholder="What did you buy?"></div>
+ <div class="field"><label for="expenseReceipt">Receipt reference (optional)</label><input id="expenseReceipt" maxlength="200" placeholder="Receipt number or filename"></div>
+ <div class="field"><label for="expenseNotes">Notes (optional)</label><textarea id="expenseNotes" maxlength="2000" placeholder="Job reference, reason, etc."></textarea></div>
+ <button class="btn full" id="saveButton" type="submit">Save expense</button>
+ </form>
+ <p class="hint">Bills does not upload receipts or import emails yet. This is a secure record of expenses you enter manually, not a tax or GST assessment.</p>
+ <p id="formStatus" role="status" class="hint"></p>
+ </div></section>
+<div class="bottom"><div class="inner"><button id="showList" type="button" class="btn alt">All expenses</button><button id="addNew" type="button" class="btn">+ Add expense</button></div></div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+'use strict';
+const SB_URL='https://ysztlxvekbnqoikkvuii.supabase.co';
+const SB_KEY='sb_publishable_HJyktcNs6Cil-rzOckfBAQ_HxrsV_Ji';
+const CATEGORIES=['Cleaning products','Equipment & tools','Consumables','Vehicle & fuel','Travel & parking','Insurance','Marketing','Software & subscriptions','Contractors','Office & administration','Other'];
+const $=id=>document.getElementById(id);
+const money=v=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(v);
+let sb=null,user=null,expenses=[],editing=null;
+function today(){
+ const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
+for(const c of CATEGORIES){$('expenseCategory').add(new Option(c,c));$('filter').add(new Option(c,c));}
+$('expenseCategory').selectedIndex=0;$('filter').add(new Option('All categories',''),0);$('filter').value='';
+function loggedOut(){
+ user=null;expenses=[];editing=null;$('authPanel').classList.remove('hide');$('privateApp').classList.add('hide');
+ $('signOut').classList.add('hide');$('signedEmail').textContent='';
+ $('loginStatus').textContent='Sign in with your BPL account.';
+ $('password').value='';
+}
+async function loggedIn(u){
+ if(!u)return loggedOut();
+ user=u;$('authPanel').classList.add('hide');$('privateApp').classList.remove('hide');
+ $('signOut').classList.remove('hide');$('signedEmail').textContent=u.email||'Signed in';
+ showList();await loadExpenses();
+}
+function showList(){$('listView').classList.remove('hide');$('formView').classList.add('hide');window.scrollTo(0,0);}
+function showForm(){
+ $('listView').classList.add('hide');$('formView').classList.remove('hide');
+ window.scrollTo(0,0);$('expenseAmount').focus({preventScroll:true});
+}
+function resetForm(){
+ editing=null;$('expenseForm').reset();$('expenseDate').value=today();$('formTitle').textContent='Add expense';
+ $('saveButton').textContent='Save expense';$('formStatus').textContent='';
+}
+function render(){
+ const q=$('search').value.trim().toLowerCase(),cat=$('filter').value;
+ const filtered=expenses.filter(e=>(!cat||cat===e.category)&&[e.supplier,e.description,e.category,e.notes,e.receipt_reference].join(' ').toLowerCase().includes(q));
+ $('total').textContent=money(expenses.reduce((a,b)=>a+Number(b.amount_aud||0),0));
+ $('count').textContent=expenses.length;
+ const list=$('expenseList');list.replaceChildren();
+ for(const exp of filtered){
+  const card=document.createElement('article');card.className='expense';
+  const head=document.createElement('div');head.className='row';
+  const name=document.createElement('div');name.className='name';name.textContent=exp.supplier;
+  const amount=document.createElement('div');amount.className='amount';amount.textContent=money(Number(exp.amount_aud));
+  head.append(name,amount);card.appendChild(head);
+  const meta=document.createElement('p');meta.className='meta';meta.textContent=exp.expense_date+' · '+exp.category;card.appendChild(meta);
+  for(const v of [exp.description,exp.receipt_reference?'Receipt: '+exp.receipt_reference:'']){
+   if(v){const p=document.createElement('p');p.className='description';p.textContent=v;card.appendChild(p);}
+  }
+  const actions=document.createElement('div');actions.className='actions';
+  const edit=document.createElement('button');edit.type='button';edit.className='btn alt';edit.textContent='Edit';edit.addEventListener('click',()=>editExpense(exp.id));
+  const del=document.createElement('button');del.type='button';del.className='btn danger';del.textContent='Delete';del.addEventListener('click',()=>deleteExpense(exp.id));
+  actions.append(edit,del);card.appendChild(actions);list.appendChild(card);
+ }
+ if(!filtered.length){const p=document.createElement('p');p.className='hint';p.textContent='No matching expenses yet. Tap + Add expense to record one.';list.appendChild(p);}
+ const suppliers=$('suppliers');suppliers.replaceChildren();
+ for(const supplier of [...new Set(expenses.map(e=>e.supplier))].sort().slice(0,200))suppliers.add(new Option(supplier));
+ $('listStatus').textContent=expenses.length+' saved record(s). All amounts are entered manually.';
+}
+async function loadExpenses(){
+ if(!sb||!user)return;
+ $('listStatus').textContent='Loading expenses…';
+ const {data,error}=await sb.from('expenses')
+  .select('id,expense_date,supplier,category,description,amount_aud,receipt_reference,notes')
+  .order('expense_date',{ascending:false}).limit(1000);
+ if(error){
+  $('listStatus').textContent='Could not load expenses: '+error.message+
+   '. The BPL owner must run database/014_expenses_register.sql in Supabase first.';
+  expenses=[];render();return;
+ }
+ expenses=data||[];render();
+}
+function editExpense(id){
+ const e=expenses.find(x=>x.id===id);if(!e)return;
+ editing=id;
+ for(const [id,value] of [['expenseDate',e.expense_date],['expenseAmount',String(e.amount_aud)],['expenseSupplier',e.supplier],['expenseCategory',e.category],['expenseDescription',e.description||''],['expenseReceipt',e.receipt_reference||''],['expenseNotes',e.notes||'']])$(id).value=value;
+ $('formTitle').textContent='Edit expense';$('saveButton').textContent='Update expense';$('formStatus').textContent='';showForm();
+}
+async function deleteExpense(id){
+ if(!sb||!user)return;
+ const e=expenses.find(x=>x.id===id);if(!e)return;
+ if(!confirm('Delete '+e.supplier+' — '+money(e.amount_aud)+'? This cannot be undone.'))return;
+ const {data,error}=await sb.from('expenses').delete().eq('id',id).eq('owner_id',user.id).select('id').single();
+ if(error||!data){alert('Delete failed: '+(error?.message||'No matching record'));return;}
+ await loadExpenses();
+}
+$('expenseForm').addEventListener('submit',async event=>{
+ event.preventDefault();if(!sb||!user)return;
+ const supplier=$('expenseSupplier').value.trim(),amount=Number($('expenseAmount').value),category=$('expenseCategory').value,date=$('expenseDate').value;
+ if(!supplier||!Number.isFinite(amount)||amount<0||!CATEGORIES.includes(category)||!date){$('formStatus').textContent='Please enter date, supplier, category, and amount.';return;}
+ const payload={expense_date:date,supplier,amount_aud:amount,category,description:$('expenseDescription').value.trim()||null,receipt_reference:$('expenseReceipt').value.trim()||null,notes:$('expenseNotes').value.trim()||null};
+ const save=$('saveButton');save.disabled=true;$('formStatus').textContent='Saving…';
+ try{
+  const query=editing?sb.from('expenses').update(payload).eq('id',editing).eq('owner_id',user.id):sb.from('expenses').insert({...payload,owner_id:user.id});
+  const {data,error}=await query.select('id').single();
+  if(error||!data)throw error||new Error('Database did not return a record.');
+  resetForm();await loadExpenses();showList();$('listStatus').textContent='Expense saved successfully. '+$('listStatus').textContent;
+ }catch(err){$('formStatus').textContent='Save failed: '+(err?.message||'Unknown error');$('formStatus').classList.add('error');}
+ finally{save.disabled=false;}
+});
+$('showList').addEventListener('click',showList);
+$('addNew').addEventListener('click',()=>{resetForm();showForm();});
+$('refresh').addEventListener('click',loadExpenses);
+$('search').addEventListener('input',render);
+$('filter').addEventListener('change',render);
+$('signOut').addEventListener('click',async()=>{if(sb)await sb.auth.signOut();loggedOut();});
+$('loginForm').addEventListener('submit',async event=>{
+ event.preventDefault();if(!sb)return;
+ const btn=$('loginButton');btn.disabled=true;$('loginStatus').textContent='Signing in…';
+ try{
+  const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
+  if(error)throw error;
+  const verified=await sb.auth.getUser();
+  if(verified.error||!verified.data?.user)throw verified.error||new Error('Sign-in not verified');
+  await loggedIn(verified.data.user);
+ }catch(err){$('loginStatus').textContent=err?.message||'Unable to sign in.';$('loginStatus').classList.add('error');}
+ finally{btn.disabled=false;}
+});
+resetForm();
+if(window.supabase?.createClient){
+ sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:false}});
+ sb.auth.getUser().then(({data})=>data?.user?loggedIn(data.user):loggedOut()).catch(()=>loggedOut());
+ sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT')loggedOut();else if(event==='SIGNED_IN'&&session?.user&&!user)void loggedIn(session.user);});
+}else{$('loginStatus').textContent='Login library unavailable. Check internet and refresh.';$('loginStatus').classList.add('error');}
+</script></body></html>
