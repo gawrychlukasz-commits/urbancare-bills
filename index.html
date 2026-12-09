@@ -250,7 +250,7 @@ function render(){
  const suppliers=$('suppliers'),previous=$('previousSupplier'),pickedSupplier=previous.value;
  suppliers.replaceChildren();previous.replaceChildren(new Option('+ Enter a new supplier',''));
  const used=[...new Set(expenses.map(e=>String(e.supplier||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).slice(0,200);
- for(const supplier of used){suppliers.add(new Option(supplier));previous.add(new Option(supplier,supplier));}
+ for(const supplier of used){const suggestion=document.createElement('option');suggestion.value=supplier;suppliers.appendChild(suggestion);previous.add(new Option(supplier,supplier));}
  previous.value=used.includes(pickedSupplier)?pickedSupplier:'';
  $('listStatus').textContent=expenses.length+' saved record(s). All amounts are entered manually.';
 }
