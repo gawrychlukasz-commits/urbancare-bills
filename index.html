@@ -77,9 +77,29 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
 .quick-manual-link{padding:7px 0;color:#fff;text-decoration:underline;background:none;border:none;font-size:12px}
 .quick-review-banner{padding:13px;background:#e4f3e6;color:#1a6133;font-size:13px;font-weight:700;border-radius:10px;margin:10px 0 17px;border:1px solid #afcfb6}
 @media(max-width:380px){.quick-scan-home{padding:17px}.quick-scan-actions{gap:8px}.quick-scan-action{min-height:115px;padding:12px 7px}.quick-scan-action strong{font-size:14px}}
+.header-scan-menu{position:relative;z-index:30}
+.header-scan-trigger{list-style:none;cursor:pointer;border:1px solid #c2dfc8;background:#e5f2e8;color:#183b29;border-radius:10px;padding:10px 12px;min-height:39px;font-weight:800;font-size:12px;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.header-scan-trigger::-webkit-details-marker{display:none}
+.header-scan-trigger:focus-visible{outline:2px solid white;outline-offset:3px}
+.header-scan-popover{position:absolute;right:0;top:calc(100% + 9px);width:min(290px,calc(100vw - 28px));background:#fff;color:#183b29;padding:9px;border:1px solid #cadfce;border-radius:12px;box-shadow:0 8px 30px #0003}
+.header-scan-option{cursor:pointer;display:flex;align-items:center;padding:15px 10px;border-radius:9px;color:#183b29;font-size:14px;min-height:48px}
+.header-scan-option:hover,.header-scan-option:focus-within{background:#eff6f0}
+.header-scan-popover small{display:block;font-size:11px;line-height:1.5;color:#64766a;padding:6px 10px}
+@media(max-width:540px){.header-actions{gap:7px}.header-scan-trigger{padding:9px 10px;font-size:11px}.header-actions .btn.ghost{padding:7px 8px}.brand{font-size:20px}}
 </style></head>
 <body>
-<header><div class="inner"><div class="brand">URBANCARE <small>BILLS &amp; EXPENSES · v1.4</small></div><div class="header-actions"><span class="signed" id="signedEmail"></span><button class="btn ghost hide" type="button" id="signOut">Sign out</button></div></div></header>
+<header><div class="inner"><div class="brand">URBANCARE <small>BILLS &amp; EXPENSES · v1.4</small></div><div class="header-actions">
+<details id="headerScanMenu" class="header-scan-menu hide">
+ <summary class="header-scan-trigger" aria-label="Scan receipt from any screen">📷 <span>Scan receipt</span></summary>
+ <div class="header-scan-popover">
+  <label class="header-scan-option" for="headerReceiptCamera">📷 Take photo</label>
+  <label class="header-scan-option" for="headerReceiptUpload">📄 Upload photo / PDF</label>
+  <small>AI fills the form for you to review before saving.</small>
+ </div>
+ <input id="headerReceiptCamera" class="receipt-file-input" type="file" accept="image/*" capture="environment">
+ <input id="headerReceiptUpload" class="receipt-file-input" type="file" accept=".pdf,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif">
+</details>
+<span class="signed" id="signedEmail"></span><button class="btn ghost hide" type="button" id="signOut">Sign out</button></div></div></header>
 <main>
 <section class="card" id="authPanel">
 <h1>Sign in to Bills</h1><p class="muted">Use your existing URBANCARE BPL login. Expenses sync to the same secure database.</p>
@@ -163,14 +183,14 @@ for(const c of CATEGORIES){$('expenseCategory').add(new Option(c,c));$('filter')
 $('expenseCategory').selectedIndex=0;$('filter').add(new Option('All categories',''),0);$('filter').value='';
 function loggedOut(){
  user=null;expenses=[];editing=null;$('authPanel').classList.remove('hide');$('privateApp').classList.add('hide');
- $('signOut').classList.add('hide');$('signedEmail').textContent='';
+ $('signOut').classList.add('hide');$('headerScanMenu').classList.add('hide');$('headerScanMenu').open=false;$('signedEmail').textContent='';
  $('loginStatus').textContent='Sign in with your BPL account.';
  $('password').value='';
 }
 async function loggedIn(u){
  if(!u)return loggedOut();
  user=u;$('authPanel').classList.add('hide');$('privateApp').classList.remove('hide');
- $('signOut').classList.remove('hide');$('signedEmail').textContent=u.email||'Signed in';
+ $('signOut').classList.remove('hide');$('headerScanMenu').classList.remove('hide');$('signedEmail').textContent=u.email||'Signed in';
  showList();await loadExpenses();
 }
 function showList(){$('listView').classList.remove('hide');$('formView').classList.add('hide');window.scrollTo(0,0);}
@@ -347,6 +367,16 @@ async function runQuickScan(inputId){
  }
  $('scanReceiptButton').click();
 }
+$('headerReceiptCamera').addEventListener('change',()=>{
+ $('headerScanMenu').open=false;void runQuickScan('headerReceiptCamera');
+});
+$('headerReceiptUpload').addEventListener('change',()=>{
+ $('headerScanMenu').open=false;void runQuickScan('headerReceiptUpload');
+});
+document.addEventListener('click',event=>{
+ const menu=$('headerScanMenu');
+ if(menu.open&&!menu.contains(event.target))menu.open=false;
+});
 $('quickReceiptCamera').addEventListener('change',()=>void runQuickScan('quickReceiptCamera'));
 $('quickReceiptUpload').addEventListener('change',()=>void runQuickScan('quickReceiptUpload'));
 $('quickManual').addEventListener('click',()=>{resetForm();showForm();});
