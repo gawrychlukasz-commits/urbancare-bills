@@ -61,6 +61,22 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
 .receipt-file-pick{font-size:13px;min-height:52px;display:flex;align-items:center;justify-content:center}
 .receipt-file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
 @media(max-width:360px){.receipt-source-options{grid-template-columns:1fr}}
+.quick-scan-home{padding:23px;border-radius:18px;background:linear-gradient(150deg,#173626,#28563a);color:#fff;margin-bottom:16px;box-shadow:0 8px 24px #142b1d20}
+.quick-scan-eyebrow{font-size:11px;font-weight:800;letter-spacing:.12em;color:#c5dac8;margin-bottom:10px}
+.quick-scan-home h1{color:#fff;font-size:29px;margin:0 0 9px}
+.quick-scan-home p{font-size:13px;line-height:1.55;color:#e2eee2;margin:0 0 17px;max-width:520px}
+.quick-scan-actions{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.quick-scan-action{min-height:128px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:7px;padding:15px 10px;border-radius:13px;text-align:center;cursor:pointer}
+.quick-scan-primary{background:#fff;color:#183b29}
+.quick-scan-secondary{background:#e7f2e9;color:#183b29}
+.quick-scan-action .quick-icon{font-size:28px}
+.quick-scan-action strong{font-size:16px}
+.quick-scan-action small{font-size:11px;color:#526a56}
+.quick-scan-home .quick-scan-footnote{font-size:11px;color:#d8e8da;margin:13px 0 9px}
+.quick-scan-status{font-size:12px}
+.quick-manual-link{padding:7px 0;color:#fff;text-decoration:underline;background:none;border:none;font-size:12px}
+.quick-review-banner{padding:13px;background:#e4f3e6;color:#1a6133;font-size:13px;font-weight:700;border-radius:10px;margin:10px 0 17px;border:1px solid #afcfb6}
+@media(max-width:380px){.quick-scan-home{padding:17px}.quick-scan-actions{gap:8px}.quick-scan-action{min-height:115px;padding:12px 7px}.quick-scan-action strong{font-size:14px}}
 </style></head>
 <body>
 <header><div class="inner"><div class="brand">URBANCARE <small>BILLS &amp; EXPENSES · v1.4</small></div><div class="header-actions"><span class="signed" id="signedEmail"></span><button class="btn ghost hide" type="button" id="signOut">Sign out</button></div></div></header>
@@ -73,6 +89,20 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
 </section>
 <div id="privateApp" class="hide">
 <section id="listView">
+ <div class="quick-scan-home">
+   <div class="quick-scan-eyebrow">FAST EXPENSE ENTRY</div>
+   <h1>Scan a receipt</h1>
+   <p>Take a photo or upload a receipt. AI will read the details and select the expense category.</p>
+   <div class="quick-scan-actions">
+     <label class="quick-scan-action quick-scan-primary" for="quickReceiptCamera"><span class="quick-icon" aria-hidden="true">📷</span><strong>Take photo</strong><small>Scan with camera</small></label>
+     <label class="quick-scan-action quick-scan-secondary" for="quickReceiptUpload"><span class="quick-icon" aria-hidden="true">📄</span><strong>Upload receipt</strong><small>Photos or PDF</small></label>
+   </div>
+   <input id="quickReceiptCamera" class="receipt-file-input" type="file" accept="image/*" capture="environment">
+   <input id="quickReceiptUpload" class="receipt-file-input" type="file" accept=".pdf,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif">
+   <p class="quick-scan-footnote">AI suggests the supplier, date, total, category and items. Review the result before saving.</p>
+   <p id="quickScanStatus" role="status" class="quick-scan-status"></p>
+   <button type="button" id="quickManual" class="quick-manual-link">Or enter an expense manually</button>
+ </div>
  <div class="card">
  <div class="row wrap"><div><h1>My expenses</h1><p class="muted" style="margin:0">Saved in URBANCARE BPL</p></div><button type="button" class="btn alt" id="refresh">Refresh</button></div>
  <div class="kpis"><div class="kpi"><span>Total recorded</span><strong id="total">$0.00</strong></div><div class="kpi"><span>Records</span><strong id="count">0</strong></div></div>
@@ -82,6 +112,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
 </section>
 <section id="formView" class="hide"><div class="card">
  <h1 id="formTitle">Add expense</h1><p class="muted">Enter the essential details first. The other fields are optional.</p>
+ <div id="quickReviewBanner" class="quick-review-banner hide" role="status">AI scan complete. Check the supplier, date, total and category below, then tap Save expense.</div>
  <form id="expenseForm">
  <div class="two">
  <div class="field"><label for="expenseDate">Date *</label><input id="expenseDate" type="date" required></div>
@@ -143,12 +174,13 @@ async function loggedIn(u){
  showList();await loadExpenses();
 }
 function showList(){$('listView').classList.remove('hide');$('formView').classList.add('hide');window.scrollTo(0,0);}
-function showForm(){
+function showForm(focusAmount=true){
  $('listView').classList.add('hide');$('formView').classList.remove('hide');
- window.scrollTo(0,0);$('expenseAmount').focus({preventScroll:true});
+ window.scrollTo(0,0);
+ if(focusAmount)$('expenseAmount').focus({preventScroll:true});
 }
 function resetForm(){
- editing=null;selectedReceiptFile=null;$('expenseForm').reset();$('previousSupplier').value='';$('expenseDate').value=today();$('formTitle').textContent='Add expense';
+ editing=null;selectedReceiptFile=null;$('quickReviewBanner').classList.add('hide');$('expenseForm').reset();$('previousSupplier').value='';$('expenseDate').value=today();$('formTitle').textContent='Add expense';
  $('receiptCamera').value='';$('receiptDeviceActions').classList.add('hide');$('receiptFileStatus').textContent='Tap Upload photo / PDF to select Files or Photos, or Take photo to use the camera. Maximum 10 MB.';
  $('scanReceiptButton').disabled=true;$('scanReceiptStatus').textContent='Select a JPG, PNG, WebP or PDF receipt to scan.';$('scanReceiptItems').classList.add('hide');$('scanReceiptItems').replaceChildren();
  $('saveButton').textContent='Save expense';$('formStatus').textContent='';
@@ -283,6 +315,42 @@ function selectReceiptSource(source){
 }
 $('receiptFile').addEventListener('change',()=>selectReceiptSource('receiptFile'));
 $('receiptCamera').addEventListener('change',()=>selectReceiptSource('receiptCamera'));
+async function runQuickScan(inputId){
+ const input=$(inputId),file=input.files?.[0]||null;
+ if(!file)return;
+ resetForm();
+ // The home picker uses the same processing path as the receipt field on the form.
+ const target=$('receiptFile');
+ try{
+   const transfer=new DataTransfer();transfer.items.add(file);target.files=transfer.files;
+   selectReceiptSource('receiptFile');
+ }catch{
+   // Safari implementations may restrict assigning file inputs. Use the selected
+   // File directly instead; never store it outside the current form session.
+   selectedReceiptFile=file;
+   $('scanReceiptButton').disabled=!['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type);
+   $('receiptFileStatus').textContent=file.name+' selected. Receipt will upload when the expense is saved.';
+   $('receiptDeviceActions').classList.remove('hide');
+ }
+ input.value='';
+ showForm(false);
+ $('formTitle').textContent='Review scanned expense';
+ $('quickReviewBanner').classList.add('hide');
+ if(file.size>10485760){
+   selectedReceiptFile=null;$('scanReceiptButton').disabled=true;
+   $('scanReceiptStatus').textContent='File larger than 10 MB. Select a smaller receipt.';
+   return;
+ }
+ if($('scanReceiptButton').disabled){
+   $('scanReceiptStatus').textContent='This format cannot be scanned automatically. Use JPEG, PNG, WebP or PDF, or enter details manually.';
+   return;
+ }
+ $('scanReceiptButton').click();
+}
+$('quickReceiptCamera').addEventListener('change',()=>void runQuickScan('quickReceiptCamera'));
+$('quickReceiptUpload').addEventListener('change',()=>void runQuickScan('quickReceiptUpload'));
+$('quickManual').addEventListener('click',()=>{resetForm();showForm();});
+
 
 function receiptAsBase64(file){
  return new Promise((resolve,reject)=>{
@@ -333,6 +401,10 @@ $('scanReceiptButton').addEventListener('click',async()=>{
   if(!r.amount_aud)warnings.push('Verify the total amount against the original receipt.');
   if(r.notes)warnings.push(r.notes);
   $('scanReceiptStatus').textContent='Details extracted ('+filled.length+' fields). Check supplier, date, TOTAL and category before saving. '+warnings.join(' ');
+  $('quickReviewBanner').classList.remove('hide');
+  $('formTitle').textContent='Review scanned expense';
+  // Missing values intentionally remain editable for the user; no automatic saving.
+  $('formView').scrollIntoView({behavior:'smooth',block:'start'});
   const output=$('scanReceiptItems');output.replaceChildren();
   if(Array.isArray(r.line_items)&&r.line_items.length){
     const label=document.createElement('strong');label.textContent='Items read from receipt';output.appendChild(label);
@@ -346,6 +418,7 @@ $('scanReceiptButton').addEventListener('click',async()=>{
     output.classList.remove('hide');
   }
  }catch(e){
+  $('quickReviewBanner').classList.add('hide');
   $('scanReceiptStatus').textContent='Scan unavailable: '+(e?.message||'Unknown error')+
    '. You can still enter details manually and attach the receipt.';
  }finally{button.disabled=false;}
