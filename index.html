@@ -56,6 +56,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
 .receipt-scan-items{background:#f0f5ee;border:1px solid #d9e7d8;border-radius:10px;padding:12px;margin-top:9px;font-size:12px}
 .receipt-item{padding:6px 0;border-top:1px solid #dde6da}
 #scanReceiptButton{margin:3px 0 5px}
+.receipt-source-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px}
+.receipt-file-pick{font-size:13px;min-height:52px;display:flex;align-items:center;justify-content:center}
+.receipt-file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+@media(max-width:360px){.receipt-source-options{grid-template-columns:1fr}}
 </style></head>
 <body>
 <header><div class="inner"><div class="brand">URBANCARE <small>BILLS &amp; EXPENSES</small></div><div class="header-actions"><span class="signed" id="signedEmail"></span><button class="btn ghost hide" type="button" id="signOut">Sign out</button></div></div></header>
@@ -87,7 +91,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
  <div class="field"><label for="expenseCategory">Category *</label><select id="expenseCategory" required></select></div>
  <div class="field"><label for="expenseDescription">Description (optional)</label><input id="expenseDescription" maxlength="700" placeholder="What did you buy?"></div>
  <div class="field"><label for="receiptFile">Receipt photo or PDF (optional)</label>
- <input id="receiptFile" type="file" accept="image/*,application/pdf" capture="environment">
+ <div class="receipt-source-options">
+ <label class="btn alt receipt-file-pick" for="receiptFile">Upload photo / PDF</label>
+ <label class="btn alt receipt-file-pick" for="receiptCamera">Take photo</label>
+ </div>
+ <input id="receiptFile" class="receipt-file-input" type="file" accept=".pdf,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif">
+ <input id="receiptCamera" class="receipt-file-input" type="file" accept="image/*" capture="environment">
  <p class="hint" id="receiptFileStatus">Choose Camera to photograph a receipt, or select an existing file. Maximum 10 MB.</p>
  <button type="button" class="btn full alt" id="scanReceiptButton" disabled>✨ Scan receipt & fill details</button>
  <p id="scanReceiptStatus" class="hint" role="status">Select a JPG, PNG, WebP or PDF receipt to scan. You can review all extracted details before saving.</p>
@@ -139,7 +148,7 @@ function showForm(){
 }
 function resetForm(){
  editing=null;selectedReceiptFile=null;$('expenseForm').reset();$('previousSupplier').value='';$('expenseDate').value=today();$('formTitle').textContent='Add expense';
- $('receiptDeviceActions').classList.add('hide');$('receiptFileStatus').textContent='Choose Camera to photograph a receipt, or select an existing file. Maximum 10 MB.';
+ $('receiptCamera').value='';$('receiptDeviceActions').classList.add('hide');$('receiptFileStatus').textContent='Tap Upload photo / PDF to select Files or Photos, or Take photo to use the camera. Maximum 10 MB.';
  $('scanReceiptButton').disabled=true;$('scanReceiptStatus').textContent='Select a JPG, PNG, WebP or PDF receipt to scan.';$('scanReceiptItems').classList.add('hide');$('scanReceiptItems').replaceChildren();
  $('saveButton').textContent='Save expense';$('formStatus').textContent='';
 }
@@ -210,7 +219,7 @@ function editExpense(id){
  editing=id;
  for(const [id,value] of [['expenseDate',e.expense_date],['expenseAmount',String(e.amount_aud)],['expenseSupplier',e.supplier],['expenseCategory',e.category],['expenseDescription',e.description||''],['expenseReceipt',e.receipt_reference||''],['expenseNotes',e.notes||'']])$(id).value=value;
  $('previousSupplier').value=Array.from($('previousSupplier').options).some(o=>o.value===e.supplier)?e.supplier:'';
- selectedReceiptFile=null;$('receiptFile').value='';$('receiptDeviceActions').classList.add('hide');
+ selectedReceiptFile=null;$('receiptFile').value='';$('receiptCamera').value='';$('receiptDeviceActions').classList.add('hide');
  $('scanReceiptButton').disabled=true;$('scanReceiptItems').classList.add('hide');$('scanReceiptItems').replaceChildren();
  $('receiptFileStatus').textContent=e.receipt_path?'Receipt already attached. Select a new photo only to replace it.':'No receipt attached yet.';
  $('formTitle').textContent='Edit expense';$('saveButton').textContent='Update expense';$('formStatus').textContent='';showForm();
@@ -252,19 +261,27 @@ async function viewReceipt(path){
  if(error||!data?.signedUrl)return alert('Could not open receipt: '+(error?.message||'Storage not ready'));
  window.open(data.signedUrl,'_blank','noopener,noreferrer');
 }
-$('receiptFile').addEventListener('change',()=>{
- const f=$('receiptFile').files?.[0]||null;
- if(!f){selectedReceiptFile=null;$('receiptDeviceActions').classList.add('hide');$('scanReceiptButton').disabled=true;return;}
- if(f.size>10485760){
-   $('receiptFileStatus').textContent='This file is larger than 10 MB. Choose a smaller image or PDF.';
-   $('receiptFile').value='';selectedReceiptFile=null;$('receiptDeviceActions').classList.add('hide');$('scanReceiptButton').disabled=true;return;
+function selectReceiptSource(source){
+ const input=$(source),file=input.files?.[0]||null;
+ if(!file)return;
+ selectedReceiptFile=null;
+ $('receiptFile').value='';$('receiptCamera').value='';
+ $('scanReceiptItems').classList.add('hide');$('scanReceiptItems').replaceChildren();
+ if(file.size>10485760){
+   $('receiptFileStatus').textContent='This file is larger than 10 MB. Select a smaller photo or PDF.';
+   $('receiptDeviceActions').classList.add('hide');$('scanReceiptButton').disabled=true;
+   return;
  }
- selectedReceiptFile=f;
- $('scanReceiptButton').disabled=!['image/jpeg','image/png','image/webp','application/pdf'].includes(f.type);
- $('scanReceiptStatus').textContent=$('scanReceiptButton').disabled?'This image format cannot be AI-scanned. Please select JPEG, PNG, WebP or PDF.':'Ready to scan. Details will not be saved until you review and press Save expense.';
- $('receiptFileStatus').textContent=f.name+' ('+(f.size/1048576).toFixed(1)+' MB). Tap Save copy to phone or Share to store a separate device copy. This file will upload when the expense is saved.';
+ selectedReceiptFile=file;
+ $('scanReceiptButton').disabled=!['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type);
+ $('scanReceiptStatus').textContent=$('scanReceiptButton').disabled?
+  'Photo selected. Automatic scanning supports JPG, PNG, WebP or PDF; HEIC photos may need conversion to JPG.':
+  'Ready to scan. Review extracted details before saving.';
+ $('receiptFileStatus').textContent=file.name+' ('+(file.size/1048576).toFixed(1)+' MB) selected. It will upload when the expense is saved.';
  $('receiptDeviceActions').classList.remove('hide');
-});
+}
+$('receiptFile').addEventListener('change',()=>selectReceiptSource('receiptFile'));
+$('receiptCamera').addEventListener('change',()=>selectReceiptSource('receiptCamera'));
 
 function receiptAsBase64(file){
  return new Promise((resolve,reject)=>{
