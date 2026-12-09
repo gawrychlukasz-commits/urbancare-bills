@@ -5,16 +5,30 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 const CATEGORIES = ["Cleaning products","Equipment & tools","Consumables","Vehicle & fuel","Travel & parking","Insurance","Marketing","Software & subscriptions","Contractors","Office & administration","Other"];
+// CORS: respond to all headers requested by the Supabase browser client.
+// Earlier fixed header list may not include headers introduced by newer client versions.
+const ALLOWED_ORIGIN = "https://bills.urbancare.au";
 const HEADERS = {
-  "Access-Control-Allow-Origin": "https://bills.urbancare.au",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "3600",
+  "Vary": "Origin, Access-Control-Request-Headers",
   "Content-Type": "application/json",
 };
 const respond=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:HEADERS});
 
 Deno.serve(async req=>{
- if(req.method==="OPTIONS")return new Response(null,{headers:HEADERS});
+ if(req.method==="OPTIONS"){
+   const origin=req.headers.get("Origin");
+   // Only allow the production Bills origin to read the response.
+   if(origin&&origin!==ALLOWED_ORIGIN)
+     return new Response(null,{status:403,headers:{"Vary":"Origin"}});
+   const requested=req.headers.get("Access-Control-Request-Headers")||HEADERS["Access-Control-Allow-Headers"];
+   const preflightHeaders={...HEADERS,"Access-Control-Allow-Headers":requested};
+   console.info("Receipt CORS preflight",JSON.stringify({origin:origin||"not supplied",requestedHeaders:requested}));
+   return new Response(null,{status:204,headers:preflightHeaders});
+ }
  if(req.method!=="POST")return respond({error:"Method not allowed"},405);
  try{
   const auth=req.headers.get("Authorization")||"";
