@@ -306,7 +306,15 @@ $('scanReceiptButton').addEventListener('click',async()=>{
  try{
   const base64=await receiptAsBase64(f);
   const {data,error}=await sb.functions.invoke('scan-receipt',{body:{base64,mimeType:f.type}});
-  if(error||!data?.receipt)throw new Error(data?.error||error?.message||'Scanner not configured. Deploy the scan-receipt function and set OPENAI_API_KEY.');
+  if(error||!data?.receipt){
+    let detail=data?.error||'';
+    // Supabase exposes a server error message through FunctionsHttpError.context.
+    if(error?.context?.json){
+      try{const info=await error.context.json();detail=info?.error||detail;}catch{}
+    }
+    const status=error?.context?.status;
+    throw new Error((status?'HTTP '+status+': ':'')+(detail||error?.message||'Function returned no receipt data.'));
+  }
   const r=data.receipt,filled=[];
   for(const [key,val] of [
     ['expenseSupplier',r.supplier],['expenseDate',r.expense_date],
