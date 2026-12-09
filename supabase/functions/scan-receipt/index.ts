@@ -52,8 +52,19 @@ Deno.serve(async req=>{
     text:{format:{type:"json_object"}}})
   });
   if(!api.ok){
-   const status=api.status===429?429:502;
-   return respond({error:api.status===429?"Receipt scanner temporarily rate-limited. Try again.":"Receipt scan failed. Check server API configuration."},status);
+   // Report an actionable error category, without exposing API keys, receipt content or raw provider responses.
+   let upstream:any={};
+   try{upstream=await api.json();}catch{}
+   const reason=String(upstream?.error?.code||upstream?.error?.type||"unknown").slice(0,80);
+   const params=String(upstream?.error?.param||"").slice(0,80);
+   console.error("Receipt scanning upstream failed",JSON.stringify({httpStatus:api.status,code:reason,param:params}));
+   let message="AI provider returned HTTP "+api.status+" ("+reason+").";
+   if(api.status===401)message="AI API key was rejected. Check the OPENAI_API_KEY secret.";
+   else if(api.status===403)message="OpenAI project is not permitted to use this model or resource.";
+   else if(api.status===429)message="OpenAI quota or rate limit reached. Check OpenAI API billing and limits.";
+   else if(api.status===400)message="OpenAI rejected the scan request format. Check Edge Function source/deployment.";
+   else if(api.status>=500)message="OpenAI API temporarily unavailable. Please retry later.";
+   return respond({error:message,upstream_status:api.status,upstream_code:reason},api.status===429?429:502);
   }
   const result=await api.json();
   const output=(result.output||[]).flatMap((item:any)=>item.content||[])
