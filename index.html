@@ -46,6 +46,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
 #authPanel input{margin:7px 0 13px}#authPanel h1{margin-bottom:18px}
 #toast{min-height:20px}
 @media(max-width:540px){main{padding:14px 11px 108px}.card{padding:15px}.two{grid-template-columns:1fr}.controls{grid-template-columns:1fr}.signed{display:none}header{padding-left:14px;padding-right:14px}.btn{min-height:48px}}
+.category-summary{margin:7px 0 15px;border:1px solid #e0e9e0;border-radius:10px;overflow:hidden}
+.category-summary:empty{display:none}
+.category-line{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;font-size:12px;border-bottom:1px solid #eaf0ea;gap:8px}
+.category-line:last-child{border:0}.category-line strong{white-space:nowrap}
 </style></head>
 <body>
 <header><div class="inner"><div class="brand">URBANCARE <small>BILLS &amp; EXPENSES</small></div><div class="header-actions"><span class="signed" id="signedEmail"></span><button class="btn ghost hide" type="button" id="signOut">Sign out</button></div></div></header>
@@ -61,7 +65,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
  <div class="card">
  <div class="row wrap"><div><h1>My expenses</h1><p class="muted" style="margin:0">Saved in URBANCARE BPL</p></div><button type="button" class="btn alt" id="refresh">Refresh</button></div>
  <div class="kpis"><div class="kpi"><span>Total recorded</span><strong id="total">$0.00</strong></div><div class="kpi"><span>Records</span><strong id="count">0</strong></div></div>
- <div class="controls"><input id="search" placeholder="Search expenses" aria-label="Search expenses"><select id="filter" aria-label="Expense category filter"></select></div>
+ <div class="controls"><select id="month" aria-label="Expense month"><option value="">All months</option></select><select id="filter" aria-label="Expense category filter"></select></div><div class="controls"><input id="search" placeholder="Search expenses" aria-label="Search expenses"><button type="button" class="btn alt" id="exportCsv">Export CSV</button></div><div id="categorySummary" class="category-summary"></div>
  <p id="listStatus" class="hint" role="status"></p><div id="expenseList"></div>
  </div>
 </section>
@@ -122,9 +126,23 @@ function resetForm(){
 }
 function render(){
  const q=$('search').value.trim().toLowerCase(),cat=$('filter').value;
- const filtered=expenses.filter(e=>(!cat||cat===e.category)&&[e.supplier,e.description,e.category,e.notes,e.receipt_reference].join(' ').toLowerCase().includes(q));
- $('total').textContent=money(expenses.reduce((a,b)=>a+Number(b.amount_aud||0),0));
- $('count').textContent=expenses.length;
+ const select=$('month'),chosen=select.value;
+ const months=[...new Set(expenses.map(e=>String(e.expense_date||'').slice(0,7)))].filter(x=>/^\d{4}-\d{2}$/.test(x)).sort().reverse();
+ select.replaceChildren(new Option('All months',''));
+ for(const m of months)select.add(new Option(new Date(m+'-01T12:00:00Z').toLocaleDateString('en-AU',{month:'long',year:'numeric',timeZone:'UTC'}),m));
+ select.value=months.includes(chosen)?chosen:'';
+ const filtered=expenses.filter(e=>(!cat||cat===e.category)&&(!select.value||String(e.expense_date).startsWith(select.value))&&
+ [e.supplier,e.description,e.category,e.notes,e.receipt_reference].join(' ').toLowerCase().includes(q));
+ $('total').textContent=money(filtered.reduce((a,b)=>a+Number(b.amount_aud||0),0));
+ $('count').textContent=filtered.length;
+ const summary=$('categorySummary');summary.replaceChildren();
+ const sums={};for(const e of filtered)sums[e.category]=(sums[e.category]||0)+Number(e.amount_aud||0);
+ for(const [category,sum] of Object.entries(sums).sort((a,b)=>b[1]-a[1]).slice(0,5)){
+  const item=document.createElement('div');item.className='category-line';
+  const name=document.createElement('span');name.textContent=category;
+  const amt=document.createElement('strong');amt.textContent=money(sum);
+  item.append(name,amt);summary.appendChild(item);
+ }
  const list=$('expenseList');list.replaceChildren();
  for(const exp of filtered){
   const card=document.createElement('article');card.className='expense';
@@ -192,6 +210,20 @@ $('addNew').addEventListener('click',()=>{resetForm();showForm();});
 $('refresh').addEventListener('click',loadExpenses);
 $('search').addEventListener('input',render);
 $('filter').addEventListener('change',render);
+$('month').addEventListener('change',render);
+$('exportCsv').addEventListener('click',()=>{
+ const visible=expenses.filter(e=>
+ (!$('month').value||String(e.expense_date).startsWith($('month').value))&&
+ (!$('filter').value||e.category===$('filter').value)&&
+ [e.supplier,e.description,e.category,e.notes,e.receipt_reference].join(' ').toLowerCase().includes($('search').value.trim().toLowerCase()));
+ if(!visible.length){alert('No expenses to export.');return;}
+ const cols=['expense_date','supplier','category','description','amount_aud','receipt_reference','notes'];
+ const clean=v=>{let s=String(v??'');if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+ const csv='\uFEFF'+[cols.map(clean).join(','),...visible.map(e=>cols.map(k=>clean(e[k])).join(','))].join('\r\n');
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='URBANCARE-expenses-'+($('month').value||'all')+'.csv';
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+});
 $('signOut').addEventListener('click',async()=>{if(sb)await sb.auth.signOut();loggedOut();});
 $('loginForm').addEventListener('submit',async event=>{
  event.preventDefault();if(!sb)return;
