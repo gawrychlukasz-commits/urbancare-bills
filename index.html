@@ -79,7 +79,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
  <div class="field"><label for="expenseDate">Date *</label><input id="expenseDate" type="date" required></div>
  <div class="field"><label for="expenseAmount">Amount paid (AUD) *</label><input id="expenseAmount" inputmode="decimal" type="number" min="0" max="9999999999" step=".01" required placeholder="0.00"></div>
  </div>
- <div class="field"><label for="expenseSupplier">Supplier *</label><input id="expenseSupplier" maxlength="180" required autocomplete="off" list="suppliers" placeholder="e.g. Window Cleaning World"><datalist id="suppliers"></datalist></div>
+ <div class="field"><label for="previousSupplier">Previous suppliers</label><select id="previousSupplier"><option value="">+ Enter a new supplier</option></select><p class="hint" style="margin:0">Choose an existing supplier or enter a new one.</p></div>
+<div class="field"><label for="expenseSupplier">Supplier name *</label><input id="expenseSupplier" maxlength="180" required autocomplete="off" list="suppliers" placeholder="Type supplier name"><datalist id="suppliers"></datalist></div>
  <div class="field"><label for="expenseCategory">Category *</label><select id="expenseCategory" required></select></div>
  <div class="field"><label for="expenseDescription">Description (optional)</label><input id="expenseDescription" maxlength="700" placeholder="What did you buy?"></div>
  <div class="field"><label for="receiptFile">Receipt photo or PDF (optional)</label>
@@ -131,7 +132,7 @@ function showForm(){
  window.scrollTo(0,0);$('expenseAmount').focus({preventScroll:true});
 }
 function resetForm(){
- editing=null;selectedReceiptFile=null;$('expenseForm').reset();$('expenseDate').value=today();$('formTitle').textContent='Add expense';
+ editing=null;selectedReceiptFile=null;$('expenseForm').reset();$('previousSupplier').value='';$('expenseDate').value=today();$('formTitle').textContent='Add expense';
  $('receiptDeviceActions').classList.add('hide');$('receiptFileStatus').textContent='Choose Camera to photograph a receipt, or select an existing file. Maximum 10 MB. Cloud upload requires SQL 015.';
  $('saveButton').textContent='Save expense';$('formStatus').textContent='';
 }
@@ -177,8 +178,11 @@ function render(){
  list.appendChild(card);
  }
  if(!filtered.length){const p=document.createElement('p');p.className='hint';p.textContent='No matching expenses yet. Tap + Add expense to record one.';list.appendChild(p);}
- const suppliers=$('suppliers');suppliers.replaceChildren();
- for(const supplier of [...new Set(expenses.map(e=>e.supplier))].sort().slice(0,200))suppliers.add(new Option(supplier));
+ const suppliers=$('suppliers'),previous=$('previousSupplier'),pickedSupplier=previous.value;
+ suppliers.replaceChildren();previous.replaceChildren(new Option('+ Enter a new supplier',''));
+ const used=[...new Set(expenses.map(e=>String(e.supplier||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).slice(0,200);
+ for(const supplier of used){suppliers.add(new Option(supplier));previous.add(new Option(supplier,supplier));}
+ previous.value=used.includes(pickedSupplier)?pickedSupplier:'';
  $('listStatus').textContent=expenses.length+' saved record(s). All amounts are entered manually.';
 }
 async function loadExpenses(){
@@ -198,6 +202,7 @@ function editExpense(id){
  const e=expenses.find(x=>x.id===id);if(!e)return;
  editing=id;
  for(const [id,value] of [['expenseDate',e.expense_date],['expenseAmount',String(e.amount_aud)],['expenseSupplier',e.supplier],['expenseCategory',e.category],['expenseDescription',e.description||''],['expenseReceipt',e.receipt_reference||''],['expenseNotes',e.notes||'']])$(id).value=value;
+ $('previousSupplier').value=Array.from($('previousSupplier').options).some(o=>o.value===e.supplier)?e.supplier:'';
  selectedReceiptFile=null;$('receiptFile').value='';$('receiptDeviceActions').classList.add('hide');
  $('receiptFileStatus').textContent=e.receipt_path?'Receipt already attached. Select a new photo only to replace it.':'No receipt attached yet.';
  $('formTitle').textContent='Edit expense';$('saveButton').textContent='Update expense';$('formStatus').textContent='';showForm();
@@ -291,6 +296,13 @@ $('expenseForm').addEventListener('submit',async event=>{
   }
  }catch(err){$('formStatus').textContent='Save failed: '+(err?.message||'Unknown error');$('formStatus').classList.add('error');}
  finally{save.disabled=false;}
+});
+$('previousSupplier').addEventListener('change',()=>{
+ if($('previousSupplier').value)$('expenseSupplier').value=$('previousSupplier').value;
+ else{$('expenseSupplier').value='';$('expenseSupplier').focus();}
+});
+$('expenseSupplier').addEventListener('input',()=>{
+ if($('expenseSupplier').value.trim()!==$('previousSupplier').value)$('previousSupplier').value='';
 });
 $('showList').addEventListener('click',showList);
 $('addNew').addEventListener('click',()=>{resetForm();showForm();});
