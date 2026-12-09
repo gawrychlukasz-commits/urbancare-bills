@@ -50,6 +50,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
 .category-summary:empty{display:none}
 .category-line{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;font-size:12px;border-bottom:1px solid #eaf0ea;gap:8px}
 .category-line:last-child{border:0}.category-line strong{white-space:nowrap}
+.receipt-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 4px}
+.receipt-actions .btn{font-size:12px;padding:10px 7px}
+@media(max-width:370px){.receipt-actions{grid-template-columns:1fr}}
 </style></head>
 <body>
 <header><div class="inner"><div class="brand">URBANCARE <small>BILLS &amp; EXPENSES</small></div><div class="header-actions"><span class="signed" id="signedEmail"></span><button class="btn ghost hide" type="button" id="signOut">Sign out</button></div></div></header>
@@ -79,11 +82,18 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
  <div class="field"><label for="expenseSupplier">Supplier *</label><input id="expenseSupplier" maxlength="180" required autocomplete="off" list="suppliers" placeholder="e.g. Window Cleaning World"><datalist id="suppliers"></datalist></div>
  <div class="field"><label for="expenseCategory">Category *</label><select id="expenseCategory" required></select></div>
  <div class="field"><label for="expenseDescription">Description (optional)</label><input id="expenseDescription" maxlength="700" placeholder="What did you buy?"></div>
+ <div class="field"><label for="receiptFile">Receipt photo or PDF (optional)</label>
+ <input id="receiptFile" type="file" accept="image/*,application/pdf" capture="environment">
+ <p class="hint" id="receiptFileStatus">Choose Camera to photograph a receipt, or select an existing file. Maximum 10 MB. Cloud upload requires SQL 015.</p>
+ <div id="receiptDeviceActions" class="receipt-actions hide">
+ <button type="button" class="btn alt" id="receiptSavePhone">Save copy to phone</button>
+ <button type="button" class="btn alt" id="receiptSharePhone">Share / Save Image</button>
+ </div></div>
  <div class="field"><label for="expenseReceipt">Receipt reference (optional)</label><input id="expenseReceipt" maxlength="200" placeholder="Receipt number or filename"></div>
  <div class="field"><label for="expenseNotes">Notes (optional)</label><textarea id="expenseNotes" maxlength="2000" placeholder="Job reference, reason, etc."></textarea></div>
  <button class="btn full" id="saveButton" type="submit">Save expense</button>
  </form>
- <p class="hint">Bills does not upload receipts or import emails yet. This is a secure record of expenses you enter manually, not a tax or GST assessment.</p>
+ <p class="hint">Receipt attachments are stored privately in Supabase once SQL 015 is activated. To keep an additional copy in your phone's Photos or Files, use Save copy / Share above and follow your phone's prompts. The site cannot silently add photos to the iPhone Photos library. Email importing and automated tax calculations are not provided.</p>
  <p id="formStatus" role="status" class="hint"></p>
  </div></section>
 <div class="bottom"><div class="inner"><button id="showList" type="button" class="btn alt">All expenses</button><button id="addNew" type="button" class="btn">+ Add expense</button></div></div>
@@ -97,7 +107,7 @@ const SB_KEY='sb_publishable_HJyktcNs6Cil-rzOckfBAQ_HxrsV_Ji';
 const CATEGORIES=['Cleaning products','Equipment & tools','Consumables','Vehicle & fuel','Travel & parking','Insurance','Marketing','Software & subscriptions','Contractors','Office & administration','Other'];
 const $=id=>document.getElementById(id);
 const money=v=>new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD'}).format(v);
-let sb=null,user=null,expenses=[],editing=null;
+let sb=null,user=null,expenses=[],editing=null,selectedReceiptFile=null;
 function today(){
  const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 }
@@ -121,7 +131,8 @@ function showForm(){
  window.scrollTo(0,0);$('expenseAmount').focus({preventScroll:true});
 }
 function resetForm(){
- editing=null;$('expenseForm').reset();$('expenseDate').value=today();$('formTitle').textContent='Add expense';
+ editing=null;selectedReceiptFile=null;$('expenseForm').reset();$('expenseDate').value=today();$('formTitle').textContent='Add expense';
+ $('receiptDeviceActions').classList.add('hide');$('receiptFileStatus').textContent='Choose Camera to photograph a receipt, or select an existing file. Maximum 10 MB. Cloud upload requires SQL 015.';
  $('saveButton').textContent='Save expense';$('formStatus').textContent='';
 }
 function render(){
@@ -157,7 +168,13 @@ function render(){
   const actions=document.createElement('div');actions.className='actions';
   const edit=document.createElement('button');edit.type='button';edit.className='btn alt';edit.textContent='Edit';edit.addEventListener('click',()=>editExpense(exp.id));
   const del=document.createElement('button');del.type='button';del.className='btn danger';del.textContent='Delete';del.addEventListener('click',()=>deleteExpense(exp.id));
-  actions.append(edit,del);card.appendChild(actions);list.appendChild(card);
+  actions.append(edit,del);card.appendChild(actions);
+ if(exp.receipt_path){
+   const view=document.createElement('button');view.type='button';view.className='btn alt full';
+   view.textContent='View saved receipt';view.style.marginTop='9px';view.addEventListener('click',()=>viewReceipt(exp.receipt_path));
+   card.appendChild(view);
+ }
+ list.appendChild(card);
  }
  if(!filtered.length){const p=document.createElement('p');p.className='hint';p.textContent='No matching expenses yet. Tap + Add expense to record one.';list.appendChild(p);}
  const suppliers=$('suppliers');suppliers.replaceChildren();
@@ -168,7 +185,7 @@ async function loadExpenses(){
  if(!sb||!user)return;
  $('listStatus').textContent='Loading expenses…';
  const {data,error}=await sb.from('expenses')
-  .select('id,expense_date,supplier,category,description,amount_aud,receipt_reference,notes')
+  .select('id,expense_date,supplier,category,description,amount_aud,receipt_reference,receipt_path,notes')
   .order('expense_date',{ascending:false}).limit(1000);
  if(error){
   $('listStatus').textContent='Could not load expenses: '+error.message+
@@ -181,6 +198,8 @@ function editExpense(id){
  const e=expenses.find(x=>x.id===id);if(!e)return;
  editing=id;
  for(const [id,value] of [['expenseDate',e.expense_date],['expenseAmount',String(e.amount_aud)],['expenseSupplier',e.supplier],['expenseCategory',e.category],['expenseDescription',e.description||''],['expenseReceipt',e.receipt_reference||''],['expenseNotes',e.notes||'']])$(id).value=value;
+ selectedReceiptFile=null;$('receiptFile').value='';$('receiptDeviceActions').classList.add('hide');
+ $('receiptFileStatus').textContent=e.receipt_path?'Receipt already attached. Select a new photo only to replace it.':'No receipt attached yet.';
  $('formTitle').textContent='Edit expense';$('saveButton').textContent='Update expense';$('formStatus').textContent='';showForm();
 }
 async function deleteExpense(id){
@@ -189,8 +208,63 @@ async function deleteExpense(id){
  if(!confirm('Delete '+e.supplier+' — '+money(e.amount_aud)+'? This cannot be undone.'))return;
  const {data,error}=await sb.from('expenses').delete().eq('id',id).eq('owner_id',user.id).select('id').single();
  if(error||!data){alert('Delete failed: '+(error?.message||'No matching record'));return;}
+ if(e.receipt_path){await sb.storage.from('expense-receipts').remove([e.receipt_path]);}
  await loadExpenses();
 }
+
+function receiptSafeFilename(file){
+ const ext=(file.name.match(/\.(jpe?g|png|webp|heic|heif|pdf)$/i)||[])[1];
+ const fallback=(file.type==='application/pdf'?'pdf':'jpg');
+ return (crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2))+'.'+(ext||fallback).toLowerCase();
+}
+async function uploadExpenseReceipt(expenseId,file){
+ if(!file||!user||!sb)throw Error('Sign in and select a file.');
+ if(file.size>10485760)throw Error('Receipt is over 10 MB.');
+ const allowed=['image/jpeg','image/png','image/webp','image/heic','image/heif','application/pdf'];
+ if(!allowed.includes(file.type))throw Error('Use a JPG, PNG, HEIC, WebP or PDF receipt.');
+ const previous=expenses.find(x=>x.id===expenseId)?.receipt_path||null;
+ const path=user.id+'/'+expenseId+'/'+receiptSafeFilename(file);
+ const {error:uploadError}=await sb.storage.from('expense-receipts').upload(path,file,{contentType:file.type,upsert:false});
+ if(uploadError)throw uploadError;
+ const {error:updateError}=await sb.from('expenses').update({receipt_path:path}).eq('id',expenseId).eq('owner_id',user.id);
+ if(updateError){
+   await sb.storage.from('expense-receipts').remove([path]);
+   throw updateError;
+ }
+ if(previous&&previous!==path)await sb.storage.from('expense-receipts').remove([previous]);
+}
+async function viewReceipt(path){
+ if(!sb||!user)return;
+ const {data,error}=await sb.storage.from('expense-receipts').createSignedUrl(path,120);
+ if(error||!data?.signedUrl)return alert('Could not open receipt: '+(error?.message||'Storage not ready'));
+ window.open(data.signedUrl,'_blank','noopener,noreferrer');
+}
+$('receiptFile').addEventListener('change',()=>{
+ const f=$('receiptFile').files?.[0]||null;
+ if(!f){selectedReceiptFile=null;$('receiptDeviceActions').classList.add('hide');return;}
+ if(f.size>10485760){
+   $('receiptFileStatus').textContent='This file is larger than 10 MB. Choose a smaller image or PDF.';
+   $('receiptFile').value='';selectedReceiptFile=null;$('receiptDeviceActions').classList.add('hide');return;
+ }
+ selectedReceiptFile=f;
+ $('receiptFileStatus').textContent=f.name+' ('+(f.size/1048576).toFixed(1)+' MB). Tap Save copy to phone or Share to store a separate device copy. This file will upload when the expense is saved.';
+ $('receiptDeviceActions').classList.remove('hide');
+});
+$('receiptSavePhone').addEventListener('click',()=>{
+ if(!selectedReceiptFile)return;
+ const url=URL.createObjectURL(selectedReceiptFile);
+ const a=document.createElement('a');a.href=url;a.download=selectedReceiptFile.name||'URBANCARE-receipt.jpg';
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+ $('receiptFileStatus').textContent='Download requested. Check your phone’s Downloads or Files app. iPhone Photos requires using the share menu and selecting Save Image.';
+});
+$('receiptSharePhone').addEventListener('click',async()=>{
+ const f=selectedReceiptFile;if(!f)return;
+ try{
+   if(navigator.canShare?.({files:[f]})&&navigator.share){await navigator.share({files:[f],title:'URBANCARE receipt'});}
+   else{$('receiptFileStatus').textContent='The share menu is not available here. Use Save copy to phone, or photograph the receipt with the phone Camera app first to keep it in Photos.';}
+ }catch(e){if(e?.name!=='AbortError')$('receiptFileStatus').textContent='Could not share: '+e.message;}
+});
+
 $('expenseForm').addEventListener('submit',async event=>{
  event.preventDefault();if(!sb||!user)return;
  const supplier=$('expenseSupplier').value.trim(),amount=Number($('expenseAmount').value),category=$('expenseCategory').value,date=$('expenseDate').value;
@@ -201,7 +275,20 @@ $('expenseForm').addEventListener('submit',async event=>{
   const query=editing?sb.from('expenses').update(payload).eq('id',editing).eq('owner_id',user.id):sb.from('expenses').insert({...payload,owner_id:user.id});
   const {data,error}=await query.select('id').single();
   if(error||!data)throw error||new Error('Database did not return a record.');
-  resetForm();await loadExpenses();showList();$('listStatus').textContent='Expense saved successfully. '+$('listStatus').textContent;
+  let receiptError='';
+  if(selectedReceiptFile){
+   try{await uploadExpenseReceipt(data.id,selectedReceiptFile);}
+   catch(e){receiptError=e?.message||'Receipt upload failed';}
+  }
+  if(receiptError){
+    $('formStatus').textContent='Expense saved, but receipt was NOT uploaded: '+receiptError+
+      '. Keep your device copy and try again after SQL 015 is activated.';
+    $('formStatus').classList.add('error');
+    await loadExpenses();
+  }else{
+    resetForm();await loadExpenses();showList();
+    $('listStatus').textContent='Expense and any selected receipt saved. '+$('listStatus').textContent;
+  }
  }catch(err){$('formStatus').textContent='Save failed: '+(err?.message||'Unknown error');$('formStatus').classList.add('error');}
  finally{save.disabled=false;}
 });
