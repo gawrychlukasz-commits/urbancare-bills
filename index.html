@@ -86,6 +86,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
 .header-scan-option:hover,.header-scan-option:focus-within{background:#eff6f0}
 .header-scan-popover small{display:block;font-size:11px;line-height:1.5;color:#64766a;padding:6px 10px}
 @media(max-width:540px){.header-actions{gap:7px}.header-scan-trigger{padding:9px 10px;font-size:11px}.header-actions .btn.ghost{padding:7px 8px}.brand{font-size:20px}}
+.scan-shortcut-mode #listView>.card{display:none}
+.scan-shortcut-mode .quick-scan-home{margin-top:12px}
 </style></head>
 <body>
 <header><div class="inner"><div class="brand">URBANCARE <small>BILLS &amp; EXPENSES · v1.4</small></div><div class="header-actions">
@@ -191,10 +193,15 @@ async function loggedIn(u){
  if(!u)return loggedOut();
  user=u;$('authPanel').classList.add('hide');$('privateApp').classList.remove('hide');
  $('signOut').classList.remove('hide');$('headerScanMenu').classList.remove('hide');$('signedEmail').textContent=u.email||'Signed in';
- showList();await loadExpenses();
+ showList(new URLSearchParams(window.location.search).get('scan')==='1');await loadExpenses();
 }
-function showList(){$('listView').classList.remove('hide');$('formView').classList.add('hide');window.scrollTo(0,0);}
+function showList(scanOnly=false){
+ $('listView').classList.remove('hide');$('formView').classList.add('hide');
+ $('privateApp').classList.toggle('scan-shortcut-mode',scanOnly);
+ window.scrollTo(0,0);
+}
 function showForm(focusAmount=true){
+ $('privateApp').classList.remove('scan-shortcut-mode');
  $('listView').classList.add('hide');$('formView').classList.remove('hide');
  window.scrollTo(0,0);
  if(focusAmount)$('expenseAmount').focus({preventScroll:true});
