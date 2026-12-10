@@ -86,8 +86,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
 .header-scan-option:hover,.header-scan-option:focus-within{background:#eff6f0}
 .header-scan-popover small{display:block;font-size:11px;line-height:1.5;color:#64766a;padding:6px 10px}
 @media(max-width:540px){.header-actions{gap:7px}.header-scan-trigger{padding:9px 10px;font-size:11px}.header-actions .btn.ghost{padding:7px 8px}.brand{font-size:20px}}
-.scan-shortcut-mode #listView>.card{display:none}
-.scan-shortcut-mode .quick-scan-home{margin-top:12px}
 </style></head>
 <body>
 <header><div class="inner"><div class="brand">URBANCARE <small>BILLS &amp; EXPENSES · v1.4</small></div><div class="header-actions">
@@ -111,20 +109,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
 </section>
 <div id="privateApp" class="hide">
 <section id="listView">
- <div class="quick-scan-home">
-   <div class="quick-scan-eyebrow">FAST EXPENSE ENTRY</div>
-   <h1>Scan a receipt</h1>
-   <p>Take a photo or upload a receipt. AI will read the details and select the expense category.</p>
-   <div class="quick-scan-actions">
-     <label class="quick-scan-action quick-scan-primary" for="quickReceiptCamera"><span class="quick-icon" aria-hidden="true">📷</span><strong>Take photo</strong><small>Scan with camera</small></label>
-     <label class="quick-scan-action quick-scan-secondary" for="quickReceiptUpload"><span class="quick-icon" aria-hidden="true">📄</span><strong>Upload receipt</strong><small>Photos or PDF</small></label>
-   </div>
-   <input id="quickReceiptCamera" class="receipt-file-input" type="file" accept="image/*" capture="environment">
-   <input id="quickReceiptUpload" class="receipt-file-input" type="file" accept=".pdf,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif">
-   <p class="quick-scan-footnote">AI suggests the supplier, date, total, category and items. Review the result before saving.</p>
-   <p id="quickScanStatus" role="status" class="quick-scan-status"></p>
-   <button type="button" id="quickManual" class="quick-manual-link">Or enter an expense manually</button>
- </div>
  <div class="card">
  <div class="row wrap"><div><h1>My expenses</h1><p class="muted" style="margin:0">Saved in URBANCARE BPL</p></div><button type="button" class="btn alt" id="refresh">Refresh</button></div>
  <div class="kpis"><div class="kpi"><span>Total recorded</span><strong id="total">$0.00</strong></div><div class="kpi"><span>Records</span><strong id="count">0</strong></div></div>
@@ -193,15 +177,15 @@ async function loggedIn(u){
  if(!u)return loggedOut();
  user=u;$('authPanel').classList.add('hide');$('privateApp').classList.remove('hide');
  $('signOut').classList.remove('hide');$('headerScanMenu').classList.remove('hide');$('signedEmail').textContent=u.email||'Signed in';
- showList(new URLSearchParams(window.location.search).get('scan')==='1');await loadExpenses();
+ showList();
+ if(new URLSearchParams(window.location.search).get('scan')==='1')$('headerScanMenu').open=true;
+ await loadExpenses();
 }
-function showList(scanOnly=false){
+function showList(){
  $('listView').classList.remove('hide');$('formView').classList.add('hide');
- $('privateApp').classList.toggle('scan-shortcut-mode',scanOnly);
  window.scrollTo(0,0);
 }
 function showForm(focusAmount=true){
- $('privateApp').classList.remove('scan-shortcut-mode');
  $('listView').classList.add('hide');$('formView').classList.remove('hide');
  window.scrollTo(0,0);
  if(focusAmount)$('expenseAmount').focus({preventScroll:true});
@@ -384,9 +368,7 @@ document.addEventListener('click',event=>{
  const menu=$('headerScanMenu');
  if(menu.open&&!menu.contains(event.target))menu.open=false;
 });
-$('quickReceiptCamera').addEventListener('change',()=>void runQuickScan('quickReceiptCamera'));
-$('quickReceiptUpload').addEventListener('change',()=>void runQuickScan('quickReceiptUpload'));
-$('quickManual').addEventListener('click',()=>{resetForm();showForm();});
+
 
 
 function receiptAsBase64(file){
