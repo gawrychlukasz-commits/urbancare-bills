@@ -33,12 +33,21 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin:14px 0}
 .kpi{background:#e8f0e8;border-radius:12px;padding:14px;min-width:0}
 .kpi span{display:block;font-size:11px;color:#5b705d}.kpi strong{display:block;font-size:21px;letter-spacing:-.05em;margin-top:4px}
-.expense{border:1px solid #d9e4d9;border-radius:12px;padding:14px;margin:10px 0;background:#fff}
-.expense .name{font-weight:780;font-size:15px;overflow-wrap:anywhere}
-.expense .amount{font-weight:850;color:#245e35;font-size:18px;white-space:nowrap}
-.expense .meta{font-size:12px;color:#687568;margin:7px 0}
-.expense .description{font-size:13px;margin:6px 0;overflow-wrap:anywhere}
-.actions{display:flex;gap:9px;margin-top:11px}.actions button{min-height:42px;flex:1}
+/* Compact single-row expense register for phone and desktop. */
+.expense{border:1px solid #d9e4d9;border-radius:10px;padding:10px 11px;margin:6px 0;background:#fff;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:10px;min-width:0}
+.expense-info{min-width:0;display:flex;flex-direction:column;gap:3px}
+.expense .name{font-weight:750;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.expense .meta{font-size:11px;color:#687568;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.expense .description{font-size:11px;color:#617062;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.expense .amount{font-weight:800;color:#245e35;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.expense-actions{display:flex;align-items:center;gap:3px;flex-shrink:0}
+.expense-icon-btn{width:38px;height:42px;min-width:38px;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:#325c40;cursor:pointer;padding:0}
+.expense-icon-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.expense-icon-btn:focus-visible{outline:2px solid #2d7142;outline-offset:1px}
+.expense-icon-btn:hover{background:#eaf2ea}
+.expense-icon-btn.delete{color:#a34441}
+.expense-icon-btn.delete:hover{background:#fbeae9}
+@media(max-width:430px){.expense{padding:8px 9px;column-gap:6px}.expense .amount{font-size:14px}.expense-icon-btn{width:34px;min-width:34px;height:42px}.expense .name{font-size:13px}}
 .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px}
 .bottom{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #d5e1d5;padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:12px;z-index:5;box-shadow:0 -4px 20px #102b130d}
 .bottom .btn{flex:1;max-width:460px}
@@ -222,24 +231,37 @@ function render(){
  const list=$('expenseList');list.replaceChildren();
  for(const exp of filtered){
   const card=document.createElement('article');card.className='expense';
-  const head=document.createElement('div');head.className='row';
-  const name=document.createElement('div');name.className='name';name.textContent=exp.supplier;
-  const amount=document.createElement('div');amount.className='amount';amount.textContent=money(Number(exp.amount_aud));
-  head.append(name,amount);card.appendChild(head);
-  const meta=document.createElement('p');meta.className='meta';meta.textContent=exp.expense_date+' · '+exp.category;card.appendChild(meta);
-  for(const v of [exp.description,exp.receipt_reference?'Receipt: '+exp.receipt_reference:'']){
-   if(v){const p=document.createElement('p');p.className='description';p.textContent=v;card.appendChild(p);}
+  const info=document.createElement('div');info.className='expense-info';
+  const name=document.createElement('div');name.className='name';name.textContent=exp.supplier||'Unknown supplier';
+  const meta=document.createElement('p');meta.className='meta';
+  meta.textContent=(exp.expense_date||'')+' · '+(exp.category||'Uncategorized');
+  info.append(name,meta);
+  if(exp.description){
+   const description=document.createElement('p');description.className='description';
+   description.textContent=exp.description;description.title=exp.description;info.appendChild(description);
   }
-  const actions=document.createElement('div');actions.className='actions';
-  const edit=document.createElement('button');edit.type='button';edit.className='btn alt';edit.textContent='Edit';edit.addEventListener('click',()=>editExpense(exp.id));
-  const del=document.createElement('button');del.type='button';del.className='btn danger';del.textContent='Delete';del.addEventListener('click',()=>deleteExpense(exp.id));
-  actions.append(edit,del);card.appendChild(actions);
- if(exp.receipt_path){
-   const view=document.createElement('button');view.type='button';view.className='btn alt full';
-   view.textContent='View saved receipt';view.style.marginTop='9px';view.addEventListener('click',()=>viewReceipt(exp.receipt_path));
-   card.appendChild(view);
- }
- list.appendChild(card);
+  const amount=document.createElement('div');amount.className='amount';
+  amount.textContent=money(Number(exp.amount_aud||0));
+  const actions=document.createElement('div');actions.className='expense-actions';
+  const icons={
+   view:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M3 8h4"/><path d="M10 13h8m-4-4v8"/>',
+   edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L9 17l-4 1 1-4Z"/>',
+   delete:'<path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v7m4-7v7"/>'
+  };
+  function iconButton(kind,label,handler){
+   const button=document.createElement('button');
+   button.type='button';button.className='expense-icon-btn'+(kind==='delete'?' delete':'');
+   button.setAttribute('aria-label',label);button.title=label;
+   button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[kind]+'</svg>';
+   button.addEventListener('click',handler);
+   return button;
+  }
+  if(exp.receipt_path){
+   actions.appendChild(iconButton('view','View receipt',()=>viewReceipt(exp.receipt_path)));
+  }
+  actions.appendChild(iconButton('edit','Edit '+exp.supplier,()=>editExpense(exp.id)));
+  actions.appendChild(iconButton('delete','Delete '+exp.supplier,()=>deleteExpense(exp.id)));
+  card.append(info,amount,actions);list.appendChild(card);
  }
  if(!filtered.length){const p=document.createElement('p');p.className='hint';p.textContent='No matching expenses yet. Tap + Add expense to record one.';list.appendChild(p);}
  const suppliers=$('suppliers'),previous=$('previousSupplier'),pickedSupplier=previous.value;
