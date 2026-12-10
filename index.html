@@ -86,6 +86,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
 .header-scan-option:hover,.header-scan-option:focus-within{background:#eff6f0}
 .header-scan-popover small{display:block;font-size:11px;line-height:1.5;color:#64766a;padding:6px 10px}
 @media(max-width:540px){.header-actions{gap:7px}.header-scan-trigger{padding:9px 10px;font-size:11px}.header-actions .btn.ghost{padding:7px 8px}.brand{font-size:20px}}
+.expense-details-label{font-weight:800;font-size:15px;margin:21px 0 13px;padding-top:15px;border-top:1px solid #dce8dd;color:#214632}
+#formView .receipt-source-options{margin-top:9px}
+#formView #scanReceiptButton{margin-top:9px}
 </style></head>
 <body>
 <header><div class="inner"><div class="brand">URBANCARE <small>BILLS &amp; EXPENSES · v1.4</small></div><div class="header-actions">
@@ -117,17 +120,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
  </div>
 </section>
 <section id="formView" class="hide"><div class="card">
- <h1 id="formTitle">Add expense</h1><p class="muted">Enter the essential details first. The other fields are optional.</p>
+ <h1 id="formTitle">Add expense</h1><p class="muted">Start with a receipt photo or PDF for AI-assisted entry, or fill in the details manually below.</p>
  <div id="quickReviewBanner" class="quick-review-banner hide" role="status">AI scan complete. Check the supplier, date, total and category below, then tap Save expense.</div>
  <form id="expenseForm">
- <div class="two">
- <div class="field"><label for="expenseDate">Date *</label><input id="expenseDate" type="date" required></div>
- <div class="field"><label for="expenseAmount">Amount paid (AUD) *</label><input id="expenseAmount" inputmode="decimal" type="number" min="0" max="9999999999" step=".01" required placeholder="0.00"></div>
- </div>
- <div class="field"><label for="previousSupplier">Previous suppliers</label><select id="previousSupplier"><option value="">+ Enter a new supplier</option></select><p class="hint" style="margin:0">Choose an existing supplier or enter a new one.</p></div>
-<div class="field"><label for="expenseSupplier">Supplier name *</label><input id="expenseSupplier" maxlength="180" required autocomplete="off" list="suppliers" placeholder="Type supplier name"><datalist id="suppliers"></datalist></div>
- <div class="field"><label for="expenseCategory">Category *</label><select id="expenseCategory" required></select></div>
- <div class="field"><label for="expenseDescription">Description (optional)</label><input id="expenseDescription" maxlength="700" placeholder="What did you buy?"></div>
  <div class="field"><label for="receiptFile">Receipt photo or PDF (optional)</label>
  <div class="receipt-source-options">
  <label class="btn alt receipt-file-pick" for="receiptFile">Upload photo / PDF</label>
@@ -143,6 +138,15 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
  <button type="button" class="btn alt" id="receiptSavePhone">Save copy to phone</button>
  <button type="button" class="btn alt" id="receiptSharePhone">Share / Save Image</button>
  </div></div>
+ <div class="expense-details-label">Expense details</div>
+ <div class="two">
+ <div class="field"><label for="expenseDate">Date *</label><input id="expenseDate" type="date" required></div>
+ <div class="field"><label for="expenseAmount">Amount paid (AUD) *</label><input id="expenseAmount" inputmode="decimal" type="number" min="0" max="9999999999" step=".01" required placeholder="0.00"></div>
+ </div>
+ <div class="field"><label for="previousSupplier">Previous suppliers</label><select id="previousSupplier"><option value="">+ Enter a new supplier</option></select><p class="hint" style="margin:0">Choose an existing supplier or enter a new one.</p></div>
+<div class="field"><label for="expenseSupplier">Supplier name *</label><input id="expenseSupplier" maxlength="180" required autocomplete="off" list="suppliers" placeholder="Type supplier name"><datalist id="suppliers"></datalist></div>
+ <div class="field"><label for="expenseCategory">Category *</label><select id="expenseCategory" required></select></div>
+ <div class="field"><label for="expenseDescription">Description (optional)</label><input id="expenseDescription" maxlength="700" placeholder="What did you buy?"></div>
  <div class="field"><label for="expenseReceipt">Receipt reference (optional)</label><input id="expenseReceipt" maxlength="200" placeholder="Receipt number or filename"></div>
  <div class="field"><label for="expenseNotes">Notes (optional)</label><textarea id="expenseNotes" maxlength="2000" placeholder="Job reference, reason, etc."></textarea></div>
  <button class="btn full" id="saveButton" type="submit">Save expense</button>
@@ -185,7 +189,7 @@ function showList(){
  $('listView').classList.remove('hide');$('formView').classList.add('hide');
  window.scrollTo(0,0);
 }
-function showForm(focusAmount=true){
+function showForm(focusAmount=false){
  $('listView').classList.add('hide');$('formView').classList.remove('hide');
  window.scrollTo(0,0);
  if(focusAmount)$('expenseAmount').focus({preventScroll:true});
