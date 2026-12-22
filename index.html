@@ -98,6 +98,40 @@ input:focus,select:focus,textarea:focus{outline:2px solid #658e70;outline-offset
 .expense-details-label{font-weight:800;font-size:15px;margin:21px 0 13px;padding-top:15px;border-top:1px solid #dce8dd;color:#214632}
 #formView .receipt-source-options{margin-top:9px}
 #formView #scanReceiptButton{margin-top:9px}
+
+/* URBANCARE BOOKING-MATCHED THEME; retain compact mobile expense workflow. */
+:root{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#111;background:#fff;--uc-lime:#d8ff00}
+body{color:#111;background:#fff}
+header{background:#fff;color:#111;border-bottom:1px solid #ddd}
+.brand{color:#111;font-weight:750;letter-spacing:-.05em}
+.brand small{color:#444;letter-spacing:.10em}
+.signed{color:#555}
+main{background:#fff}
+.card{background:#fff;border:1px solid #252525;border-radius:20px;box-shadow:none}
+h1,h2{font-weight:450;color:#111;letter-spacing:-.05em}
+h1{font-size:clamp(26px,3.4vw,37px)}
+h2{font-size:clamp(20px,2.6vw,28px)}
+.muted,.hint{color:#666}
+a{color:#111}
+.btn{background:#111;color:#fff;border:1px solid #111;border-radius:24px;font-weight:550}
+.btn.alt,.btn.ghost{background:#fff;color:#111;border:1px solid #111}
+.btn:hover:not(:disabled),.btn.alt:hover:not(:disabled),.btn.ghost:hover:not(:disabled){background:#d8ff00;color:#111;border-color:#111}
+.btn.danger{background:white;color:#a12b2b;border-color:#a12b2b}
+.btn.danger:hover{background:#fff0f0!important}
+input,select,textarea{background:#fff;border-color:#aaa;color:#111;border-radius:11px}
+input:focus,select:focus,textarea:focus{outline:2px solid #171717}
+label{color:#333;font-weight:550}
+.kpi{background:#f7f7f4;border:1px solid #222;border-radius:16px}
+.kpi span,.kpi small{color:#555}
+.kpi strong{color:#111;font-weight:550}
+.header-scan-trigger{background:#d8ff00;color:#111;border:1px solid #111;border-radius:24px;font-weight:650}
+.header-scan-trigger:hover{background:#ccf000}
+.header-scan-popover{border:1px solid #111;border-radius:15px;background:#fff;color:#111;box-shadow:0 12px 25px #0002}
+.header-scan-option{color:#111;border-radius:9px}
+.header-scan-option:hover,.header-scan-option:focus-within{background:#edffbc}
+.expense-details-label{color:#111;border-top-color:#bbb;font-weight:600}
+@media(max-width:540px){header{padding:calc(14px + env(safe-area-inset-top)) 15px 14px}.card{border-radius:16px}.brand{font-size:21px}}
+
 </style></head>
 <body>
 <header><div class="inner"><div class="brand">URBANCARE <small>BILLS &amp; EXPENSES · v1.4</small></div><div class="header-actions">
